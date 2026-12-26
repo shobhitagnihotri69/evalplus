@@ -256,3 +256,72 @@ class h():
     def hello_world():
         return SOME_CONSTANT"""
     )
+
+
+def test_sanitize_decorated_function():
+    icode = r"""```python
+from functools import lru_cache
+
+@lru_cache(None)
+def add(x, y):
+    return x + y
+```
+"""
+    assert (
+        sanitize(icode, "add")
+        == r"""from functools import lru_cache
+@lru_cache(None)
+def add(x, y):
+    return x + y"""
+    )
+
+
+def test_entrypoint_decorated_helper_and_class():
+    icode = r"""```python
+from dataclasses import dataclass
+from functools import cache
+
+def my_decorator(f):
+    def wrapper(*args):
+        return f(*args)
+    return wrapper
+
+@dataclass
+class Point:
+    x: int
+    y: int
+
+@cache
+@my_decorator
+def fib(n):
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+
+def f(n):
+    return Point(fib(n), 0)
+
+@cache
+def unused(n):
+    return n
+
+assert f(3) == Point(2, 0)
+```
+"""
+    assert (
+        sanitize(icode, "f")
+        == r"""from dataclasses import dataclass
+from functools import cache
+def my_decorator(f):
+    def wrapper(*args):
+        return f(*args)
+    return wrapper
+@dataclass
+class Point:
+    x: int
+    y: int
+@cache
+@my_decorator
+def fib(n):
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+def f(n):
+    return Point(fib(n), 0)"""
+    )
